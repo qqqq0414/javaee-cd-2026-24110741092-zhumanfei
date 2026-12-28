@@ -18,7 +18,7 @@
 
 ```bash
 # 1. 导入库表与测试数据（脚本会 DROP 并重建 grade_manager）
-sudo mysql < sql/init.sql
+sudo mysql < db/init.sql
 # 期望输出：user 13 行 / class_info 2 / course 4 / student 10 / score 50
 
 # 2. 建应用专用账号（不要用 root 跑应用）
@@ -96,7 +96,7 @@ curl -s -b c.txt "http://127.0.0.1:18095/GradeManager/teacher/warn" | grep -o "�
 | 2 | `javac: command not found` | 只装了 JRE | `sudo apt-get install -y openjdk-11-jdk-headless` |
 | 3 | 登录报 500，日志 `Access denied for user 'xxx'@'localhost'` | 口令不对或账号没授权 | 用 `mysql -h 127.0.0.1` 走 TCP 复测；重新 `GRANT`；确认 `setenv.sh` 里没有多余引号/空格 |
 | 4 | 日志 `Public Key Retrieval is not allowed` | MySQL 8 `caching_sha2_password` 未允许取公钥 | JDBC 串加 `allowPublicKeyRetrieval=true`（本文串已带） |
-| 5 | 日志 `Unknown database 'grade_manager'` | 没导入 `sql/init.sql` 或导入了别的库 | 重新 `sudo mysql < sql/init.sql`，再用第 2 步验证行数 |
+| 5 | 日志 `Unknown database 'grade_manager'` | 没导入 `db/init.sql` 或导入了别的库 | 重新 `sudo mysql < db/init.sql`，再用第 2 步验证行数 |
 | 6 | 部署后访问 404，日志 `ClassNotFoundException: javax.servlet.http.HttpServlet` | 用了 Tomcat 10+（只提供 `jakarta.servlet`） | 换回 Tomcat 9.0.x；本项目不迁移 jakarta |
 | 7 | war 放进去但上下文路径不对，访问 404 | war 名与 URL 路径不一致（解压目录残留） | 清空 `webapps/` 只留 `GradeManager.war`，删掉同名解压目录后重启 |
 | 8 | 页面中文乱码 | 编译未指定编码 / 容器 URI 编码 | `build.sh` 已带 `-encoding UTF-8`；`server.xml` 的 Connector 加 `URIEncoding="UTF-8"` |
@@ -109,7 +109,7 @@ curl -s -b c.txt "http://127.0.0.1:18095/GradeManager/teacher/warn" | grep -o "�
 |---|---|
 | 构建脚本（编译 + 打包 war） | `build.sh` |
 | 部署说明（本文，含 10 类故障分支） | `DEPLOY.md` |
-| 数据库初始化脚本（建库建表 + 种子数据） | `sql/init.sql` |
+| 数据库初始化脚本（建库建表 + 种子数据） | `db/init.sql` |
 | 配置入口（环境变量读取） | `src/util/DBUtil.java` |
 | 依赖包 | `WebContent/WEB-INF/lib/*.jar` |
 | 配对部署记录 | `docs/partner-deploy.md` |

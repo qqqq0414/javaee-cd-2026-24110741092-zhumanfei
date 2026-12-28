@@ -19,7 +19,7 @@
 | 步骤 | 命令 | 结果 |
 | --- | --- | --- |
 | 1 取源码 | `git clone https://github.com/qqqq0414/GradeManager.git` | 成功 |
-| 2 建库 | `mysql -u root -p < sql\init.sql` | 5 张表建成，种子数据入库 |
+| 2 建库 | `mysql -u root -p < db\init.sql` | 5 张表建成，种子数据入库 |
 | 3 建账号 | `CREATE USER 'grade_app'@'localhost'` + 授权 `grade_manager.*` | 业务账号可用 |
 | 4 构建 | `mvn clean package` | 打出 `GradeManager.war` |
 | 5 放包 | 复制 WAR 到 `webapps` | 自动解包，无部署异常 |
