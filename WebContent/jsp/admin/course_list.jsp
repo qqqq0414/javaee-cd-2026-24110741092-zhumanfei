@@ -12,6 +12,10 @@
 <a class="back" href="${pageContext.request.contextPath}/index.jsp">← 返回首页</a>
 <h2>课程管理</h2>
 
+<c:if test="${not empty param.msg}">
+<div class="card notice">${param.msg}</div>
+</c:if>
+
 <div class="card">
     <form action="${pageContext.request.contextPath}/admin/course" method="post">
         <input type="hidden" name="id" id="id">

@@ -12,6 +12,10 @@
 <a class="back" href="${pageContext.request.contextPath}/index.jsp">← 返回首页</a>
 <h2>成绩预警</h2>
 
+<c:if test="${not empty msg}">
+<div class="card notice">${msg}</div>
+</c:if>
+
 <div class="card">
     <form action="${pageContext.request.contextPath}/teacher/warn" method="get">
         <select name="classId">
@@ -34,6 +38,7 @@
 
 <div class="card">
     <p style="margin-bottom:12px">当前共 <span class="count">${warnList.size()}</span> 条成绩低于预警线 ${warnLine} 分</p>
+    <p class="tip" style="margin-bottom:12px">统计口径：成绩低于预警线（严格小于）才进入名单；缺考（成绩为 NULL）不计入，避免把“未考试”当成“考得差”。数据范围：教师只能看到本人班主任班级与本人任教课程的成绩，未筛选时同样按此范围统计。</p>
     <table>
         <tr><th>学号</th><th>姓名</th><th>班级</th><th>课程</th><th>成绩</th><th>学期</th><th>考试类型</th></tr>
         <c:forEach items="${warnList}" var="w">

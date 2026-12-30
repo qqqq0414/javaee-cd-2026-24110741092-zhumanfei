@@ -12,6 +12,13 @@
 <a class="back" href="${pageContext.request.contextPath}/index.jsp">← 返回首页</a>
 <h2>成绩录入 / 修改</h2>
 
+<c:if test="${not empty param.msg}">
+<div class="card notice">${param.msg}</div>
+</c:if>
+<c:if test="${not empty msg}">
+<div class="card notice">${msg}</div>
+</c:if>
+
 <div class="card">
     <form action="${pageContext.request.contextPath}/teacher/scoreInput" method="get">
         <select name="classId" required>
@@ -52,7 +59,8 @@
         <input type="file" name="file" accept=".xls" required>
         <button type="submit">导入</button>
     </form>
-    <p class="tip">模板格式：第1列学号、第2列姓名、第3列成绩。建议先"导出当前成绩表"作为模板，改好分数再导入，学号不存在的行会被跳过。</p>
+    <p class="tip">模板格式：第1列学号、第2列姓名、第3列成绩（成绩空=缺考，最多 1 位小数）。导入整体在一个事务内完成：
+        数字不合法、超出 0~100、学号不存在或不在本人班级的行会被逐条列出原因后跳过，其余正常写入；若数据库出错则整批回滚。</p>
 </div>
 
 <c:if test="${not empty scoreRows}">
@@ -77,7 +85,8 @@
         <a href="${pageContext.request.contextPath}/teacher/export?classId=${selClassId}&courseId=${selCourseId}&term=${selTerm}&examType=${selExamType}">
             <button type="button" class="orange">导出当前成绩表(Excel)</button>
         </a>
-        <p class="tip">提示：重复录入同一条(学生+课程+学期+考试类型)会自动覆盖更新，不会产生重复数据。</p>
+        <p class="tip">提示：重复录入同一条(学生+课程+学期+考试类型)会自动覆盖更新，不会产生重复数据；空输入框保存后按缺考处理。
+            本次提交的所有成绩在同一个事务内写入，非法成绩（非数字 / 超出 0~100 / 小数超过 1 位）会列明学号与原因后跳过，其余照常保存。</p>
     </form>
 </div>
 </c:if>

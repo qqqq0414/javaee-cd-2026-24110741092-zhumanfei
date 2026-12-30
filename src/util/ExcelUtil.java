@@ -88,16 +88,21 @@ public class ExcelUtil {
 
             Map<String, Object> item = new HashMap<>();
             item.put("student_no", noCell.toString().trim());
-            if (scoreCell == null) {
-                item.put("score", null);   // 缺考
+            if (scoreCell == null || scoreCell.getCellType() == CellType.BLANK) {
+                item.put("score", null);   // 空单元格 = 缺考
+            } else if (scoreCell.getCellType() == CellType.NUMERIC) {
+                item.put("score", scoreCell.getNumericCellValue());
             } else {
-                try {
-                    // 数字单元格直接取数值; 文本格式的数字也兼容
-                    item.put("score", scoreCell.getCellType() == CellType.NUMERIC
-                            ? scoreCell.getNumericCellValue()
-                            : Double.parseDouble(scoreCell.toString().trim()));
-                } catch (NumberFormatException e) {
-                    item.put("score", null);   // 非数字视为缺考
+                // 文本单元格: 空串按缺考; 非数字原样保留, 交给 ScoreService 报“成绩不是数字”
+                String text = scoreCell.toString().trim();
+                if (text.isEmpty()) {
+                    item.put("score", null);
+                } else {
+                    try {
+                        item.put("score", Double.parseDouble(text));
+                    } catch (NumberFormatException e) {
+                        item.put("score", text);
+                    }
                 }
             }
             result.add(item);

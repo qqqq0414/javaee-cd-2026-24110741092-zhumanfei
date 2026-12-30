@@ -33,9 +33,10 @@ public class LoginFilter implements Filter {
         String ctx = request.getContextPath();
         String path = uri.substring(ctx.length());   // 去掉项目名前缀, 如 /admin/student
 
-        // ---- 放行: 登录相关 + 静态资源 ----
+        // ---- 放行: 登录相关 + 静态资源 + 错误页（错误页必须能被未登录/越权用户看到）----
         if (path.equals("/login") || path.equals("/login.jsp") || path.equals("/logout")
                 || path.startsWith("/js/") || path.startsWith("/css/")
+                || path.startsWith("/error/")
                 || path.equals("/favicon.ico")) {
             chain.doFilter(request, response);
             return;
@@ -73,9 +74,9 @@ public class LoginFilter implements Filter {
         }
 
         if (!ok) {
-            response.setContentType("text/html;charset=UTF-8");
-            response.getWriter().write("<h3 style='text-align:center;margin-top:100px;color:red'>"
-                    + "无权限访问该页面! <a href='" + ctx + "/index.jsp'>返回首页</a></h3>");
+            // 统一错误页（含错误码 40300），不再输出裸 HTML 片段
+            util.ErrorResponder.page(response, request, util.ErrorCode.FORBIDDEN,
+                    "当前角色无权访问该页面：" + path);
             return;
         }
 

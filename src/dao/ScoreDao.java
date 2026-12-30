@@ -1,5 +1,7 @@
 package dao;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 
@@ -36,9 +38,32 @@ public class ScoreDao extends BaseDao {
         }
     }
 
+    /** 保存或更新一条成绩, 复用事务连接 (G2: 批量录入/导入在同一事务内提交) */
+    public void saveOrUpdate(Connection conn, int studentId, int courseId, String term, String examType, Double score)
+            throws SQLException {
+        if (score == null) {
+            executeUpdate(conn, "DELETE FROM score WHERE student_id=? AND course_id=? AND term=? AND exam_type=?",
+                    studentId, courseId, term, examType);
+        } else {
+            String sql = "INSERT INTO score(student_id, course_id, term, exam_type, score) VALUES(?,?,?,?,?) " +
+                         "ON DUPLICATE KEY UPDATE score = VALUES(score)";
+            executeUpdate(conn, sql, studentId, courseId, term, examType, score);
+        }
+    }
+
     /** 删除某课程全部成绩(删除课程时调用) */
     public void deleteByCourse(int courseId) {
         executeUpdate("DELETE FROM score WHERE course_id = ?", courseId);
+    }
+
+    /** 删除某课程全部成绩, 复用事务连接 */
+    public void deleteByCourse(Connection conn, int courseId) throws SQLException {
+        executeUpdate(conn, "DELETE FROM score WHERE course_id = ?", courseId);
+    }
+
+    /** 某课程的成绩条数（删除前统计提示用），复用事务连接 */
+    public Object queryCountByCourse(Connection conn, int courseId) throws SQLException {
+        return querySingle(conn, "SELECT COUNT(*) FROM score WHERE course_id = ?", courseId);
     }
 
     /** 学生个人成绩(全部课程, 含期中期末) */

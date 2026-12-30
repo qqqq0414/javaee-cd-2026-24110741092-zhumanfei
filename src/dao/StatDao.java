@@ -52,21 +52,40 @@ public class StatDao extends BaseDao {
 
     /** 预警名单: 成绩低于预警线的学生(可按班级/课程筛选) */
     public List<Map<String, Object>> warnList(Integer classId, Integer courseId, String term, double line) {
-        String sql = "SELECT st.student_no, st.name, c.class_name, cu.course_name, s.score, s.term, s.exam_type " +
-                     "FROM score s JOIN student st ON s.student_id = st.id " +
-                     "JOIN class_info c ON st.class_id = c.id " +
-                     "JOIN course cu ON s.course_id = cu.id " +
-                     "WHERE s.score < ? AND s.term = ? " +
-                     (classId != null ? "AND st.class_id = ? " : "") +
-                     (courseId != null ? "AND s.course_id = ? " : "") +
-                     "ORDER BY s.score";
-        if (classId != null && courseId != null) {
-            return executeQuery(sql, line, term, classId, courseId);
-        } else if (classId != null) {
-            return executeQuery(sql, line, term, classId);
-        } else if (courseId != null) {
-            return executeQuery(sql, line, term, courseId);
+        return warnList(classId, courseId, term, line, null);
+    }
+
+    /**
+     * 预警名单（带教师数据范围，G3）
+     * teacherId 非空时只统计“本人班主任的班级”或“本人任教的课程”下的成绩，
+     * 即使班级/课程都不筛选，也不会把其他教师的数据带出来。
+     */
+    public List<Map<String, Object>> warnList(Integer classId, Integer courseId, String term,
+                                              double line, Integer teacherId) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT st.student_no, st.name, c.class_name, cu.course_name, s.score, s.term, s.exam_type " +
+                "FROM score s JOIN student st ON s.student_id = st.id " +
+                "JOIN class_info c ON st.class_id = c.id " +
+                "JOIN course cu ON s.course_id = cu.id " +
+                "WHERE s.score < ? AND s.term = ? ");
+        List<Object> params = new java.util.ArrayList<Object>();
+        params.add(line);
+        params.add(term);
+        if (teacherId != null) {
+            sql.append("AND (st.class_id IN (SELECT id FROM class_info WHERE teacher_id = ?) ")
+               .append("OR s.course_id IN (SELECT id FROM course WHERE teacher_id = ?)) ");
+            params.add(teacherId);
+            params.add(teacherId);
         }
-        return executeQuery(sql, line, term);
+        if (classId != null) {
+            sql.append("AND st.class_id = ? ");
+            params.add(classId);
+        }
+        if (courseId != null) {
+            sql.append("AND s.course_id = ? ");
+            params.add(courseId);
+        }
+        sql.append("ORDER BY s.score");
+        return executeQuery(sql.toString(), params.toArray());
     }
 }

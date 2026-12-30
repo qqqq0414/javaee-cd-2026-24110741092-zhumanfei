@@ -1,6 +1,8 @@
 # DEPLOY.md 部署说明（班级学生成绩管理系统）
 
-从零部署到一台干净的 Linux 机器，按顺序执行即可。技术基线：**JavaEE 8（`javax.*`）+ Tomcat 9 + MySQL 8 + JDK 11**。
+从零部署到一台干净的 Linux 机器，按顺序执行即可。技术基线：**JavaEE 8（`javax.*`）+ Tomcat 9 + JDK 8/11 + MySQL 5.7 或 8**。
+
+> 第二轮（2026-12-30）变更：`db/init.sql` 增加了 6 个外键与 CHECK 约束，`user.password` 列扩宽为 `VARCHAR(255)` 存放 PBKDF2 哈希。**已有旧库不要重建，直接执行 `db/migrate_v2.sql`**（见第二节 2.1）。
 
 ## 一、环境前提
 
@@ -28,6 +30,17 @@ sudo mysql -e "CREATE USER IF NOT EXISTS 'grade_app'@'localhost' IDENTIFIED BY '
 # 3. 用 TCP 验证账号可用（socket 认证能过、TCP 不一定能过）
 mysql -h 127.0.0.1 -u grade_app -p'Grade#2026' -N -e "use grade_manager; select count(*) from score;"
 ```
+
+### 2.1 已存在旧库时：执行增量迁移，而不是重建
+
+```bash
+# 幂等脚本：补 6 个外键、扩宽 password 列、刷新 13 个种子账号哈希、输出验证结果
+sudo mysql grade_manager < db/migrate_v2.sql
+# 期望看到：orphan 检查各为 0；fk 数量 6；password LIKE 'pbkdf2$%' 的条数 13
+```
+
+> 脚本内部用存储过程 `add_fk_if_missing` 先查 `information_schema` 再 `ALTER`，重复执行不会报“约束已存在”。
+> 若孤儿检查有非 0 结果，说明旧库有脏数据，必须先清理对应成绩/学生记录再加外键。
 
 ## 三、安装 Tomcat 9
 
@@ -67,7 +80,7 @@ sudo chmod +x /opt/tomcat9/bin/setenv.sh
 ## 五、构建与部署
 
 ```bash
-git clone https://github.com/qqqq0414/GradeManager.git && cd GradeManager
+git clone https://github.com/qqqq0414/javaee-cd-2026-24110741092-zhumanfei.git && cd javaee-cd-2026-24110741092-zhumanfei
 export CATALINA_BASE=/opt/tomcat9
 ./build.sh                                   # 编译 src → WebContent/WEB-INF/classes，并打出 GradeManager.war
 cp GradeManager.war $CATALINA_BASE/webapps/
@@ -83,10 +96,11 @@ grep -E "Server startup" $CATALINA_BASE/logs/catalina.out | tail -1
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:18095/GradeManager/login.jsp   # 期望 200
 curl -s -c c.txt -o /dev/null -w "%{http_code}\n" -d "username=teacher01&password=123456" \
      http://127.0.0.1:18095/GradeManager/login                                          # 期望 302
-curl -s -b c.txt "http://127.0.0.1:18095/GradeManager/teacher/warn" | grep -o "当前共 [0-9]* 条成绩"  # 期望「当前共 5 条成绩」
+curl -s -b c.txt "http://127.0.0.1:18095/GradeManager/teacher/warn" | grep -o "当前共 [0-9]* 条成绩"  # 期望「当前共 13 条成绩」（种子数据下 teacher01 的范围）
 ```
 
 四项全通才算部署成功：登录页 200 → 登录 302 → 带会话访问教师页 200 → 预警页能读出低于 60 分的记录。
+另外建议再验一次改密页：`curl -s -b c.txt -o /dev/null -w "%{http_code}\n" http://127.0.0.1:18095/GradeManager/password`（期望 200）。
 
 ## 七、故障分支
 
@@ -102,6 +116,9 @@ curl -s -b c.txt "http://127.0.0.1:18095/GradeManager/teacher/warn" | grep -o "�
 | 8 | 页面中文乱码 | 编译未指定编码 / 容器 URI 编码 | `build.sh` 已带 `-encoding UTF-8`；`server.xml` 的 Connector 加 `URIEncoding="UTF-8"` |
 | 9 | 图表空白 | ECharts 走 CDN，机器不联网 | 下载 `echarts.min.js` 放 `WebContent/js/`，改 `stat.jsp` 引用为本地路径 |
 | 10 | Excel 导出报 `NoClassDefFoundError: org/apache/poi/...` | 只放了 `poi.jar`，缺依赖 | 确认 `WEB-INF/lib` 内有 `commons-io`、`commons-collections4`、`log4j-api` |
+| 11 | 执行 `migrate_v2.sql` 报 `Duplicate foreign key constraint name` 或 `errno 1215` | 同名外键已存在 / 有孤儿数据 | 脚本本身幂等，可重复执行；`1215` 说明孤儿数据未清理，先跑脚本头部的检查 SELECT 并清理 |
+| 12 | 登录提示密码错误，但确实是 `123456` | 旧库未执行 `migrate_v2.sql`，`password` 列存的是明文且长度不够 | 执行迁移脚本；`PasswordUtil.verify` 兼容明文并会在登录成功后自动升级为哈希 |
+| 13 | 改密提示“新密码强度不足” | 规则要求 ≥8 位且不能全是数字 | 按要求设置；演示可临时用 `student02` 账号验证 |
 
 ## 八、部署工件清单
 
@@ -109,7 +126,8 @@ curl -s -b c.txt "http://127.0.0.1:18095/GradeManager/teacher/warn" | grep -o "�
 |---|---|
 | 构建脚本（编译 + 打包 war） | `build.sh` |
 | 部署说明（本文，含 10 类故障分支） | `DEPLOY.md` |
-| 数据库初始化脚本（建库建表 + 种子数据） | `db/init.sql` |
+| 数据库初始化脚本（建库建表 + 6 外键 + 种子数据，口令为 PBKDF2 哈希） | `db/init.sql` |
+| 旧库增量迁移脚本（幂等补外键 + 扩列 + 刷哈希） | `db/migrate_v2.sql` |
 | 配置入口（环境变量读取） | `src/util/DBUtil.java` |
 | 依赖包 | `WebContent/WEB-INF/lib/*.jar` |
 | 配对部署记录 | `docs/partner-deploy.md` |

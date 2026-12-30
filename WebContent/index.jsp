@@ -13,6 +13,7 @@
     <div class="title">班级学生成绩管理系统</div>
     <div class="user">
         欢迎, ${realName} (${role == 'admin' ? '管理员' : role == 'teacher' ? '教师' : '学生'})
+        <a href="${pageContext.request.contextPath}/password">修改密码</a>
         <a href="logout">退出</a>
     </div>
 </div>

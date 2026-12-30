@@ -9,6 +9,9 @@ import java.sql.Statement;
 /**
  * JDBC数据库连接工具类
  * 所有DAO通过getConnection()获取连接, 用完后必须close()
+ *
+ * 事务 (G2 整改): 跨表写操作通过 inTransaction(TxWork) 包裹,
+ * 同一个事务内的 DAO 方法必须使用带 Connection 参数的重载, 不能再各自取新连接。
  */
 public class DBUtil {
 
@@ -44,6 +47,51 @@ public class DBUtil {
     /** 获取数据库连接 */
     public static Connection getConnection() throws SQLException {
         return DriverManager.getConnection(URL, USER, PASSWORD);
+    }
+
+    /** 事务回调: 在同一个连接上执行一组写操作 */
+    public interface TxWork {
+        void run(Connection conn) throws SQLException;
+    }
+
+    /**
+     * 在一个事务中执行 work:
+     *   正常结束 -> commit; 抛出 SQLException/RuntimeException -> rollback 并原样抛出。
+     * 注意: work 内部及被调用的 DAO 必须复用传入的 conn。
+     */
+    public static void inTransaction(TxWork work) throws SQLException {
+        Connection conn = null;
+        try {
+            conn = getConnection();
+            conn.setAutoCommit(false);
+            work.run(conn);
+            conn.commit();
+        } catch (SQLException e) {
+            rollbackQuietly(conn);
+            throw e;
+        } catch (RuntimeException e) {
+            rollbackQuietly(conn);
+            throw e;
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true);
+                } catch (SQLException ignored) {
+                    // 连接即将关闭, 恢复自动提交失败不影响结果
+                }
+                close(conn, null, null);
+            }
+        }
+    }
+
+    private static void rollbackQuietly(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.rollback();
+            } catch (SQLException ignored) {
+                // 回滚失败时保留原始异常
+            }
+        }
     }
 
     /** 释放资源 (支持null, 调用顺序: 先ResultSet再Statement再Connection) */
